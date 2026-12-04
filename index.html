@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Робомастерская</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Лист миллиметровки: уровни идут колонкой, гигантские контурные цифры уровней единственный смелый жест */
+  --paper:#eef3f8; --grid:#d5e0ec; --card:#fbfdff; --ink:#12233d; --ink2:#4a5d78; --line:#b9c8da; --accent:#2f4bff;
+  --good:#13805a; --good-bg:#e6f5ee; --bad:#c62f3a; --bad-bg:#fbe9ea; --star:#f2a900; --code-bg:#0f1b2d; --code-ink:#dbe7ff;
+  --display:'Unbounded',system-ui,sans-serif; --body:'Onest',system-ui,sans-serif; --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+html,body{margin:0}
+body{background-color:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;color:var(--ink);font:16px/1.55 var(--body)}
+h1,h2,h3{font-family:var(--display);font-weight:700;text-wrap:balance;margin:0;line-height:1.15}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:900px;margin:0 auto;padding:0 16px 56px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0}
+.brand{font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.brand small{display:block;font-family:var(--body);font-weight:500;font-size:12px;letter-spacing:0;text-transform:none;color:var(--ink2)}
+.total{border:1.5px solid var(--ink);background:var(--card);border-radius:999px;padding:4px 14px;font-weight:600;white-space:nowrap}
+.total b{color:var(--star)}
+</style>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">Робомастерская<small>ООП на Python · начальный уровень</small></div>
+    <div class="total" id="total" aria-label="Всего звёзд"></div>
+  </header>
+  <main id="app"><p>Загружаю уровни…</p></main>
+</div>
+
+<style>
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:28px;align-items:center;margin:8px 0 28px}
+.hero h1{font-size:clamp(32px,6vw,54px);margin-bottom:14px}
+.hero p{margin:0;color:var(--ink2);max-width:46ch}
+.nodes{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.node{display:grid;grid-template-columns:84px 1fr auto;gap:16px;align-items:center;background:var(--card);border:1.5px solid var(--ink);border-radius:6px;padding:14px 18px}
+.node.locked{border-color:var(--line);background:rgba(251,253,255,.7)}
+.num{font-family:var(--display);font-weight:700;font-size:56px;line-height:1;text-align:center;color:transparent;-webkit-text-stroke:2px var(--ink)}
+.node.locked .num{-webkit-text-stroke-color:var(--line)}
+.node.done .num{-webkit-text-stroke-color:var(--accent)}
+.node h3{font-size:18px;margin-bottom:4px}
+.topic{margin:0 0 8px;color:var(--ink2);font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags code{font:500 12px var(--mono);background:#e3ebf5;border-radius:4px;padding:2px 7px}
+.side{display:grid;gap:8px;justify-items:end}
+.stars{font-size:20px;letter-spacing:2px;color:var(--line);white-space:nowrap}
+.stars b{color:var(--star);font-weight:400}
+.btn{background:var(--accent);color:#fff;border:1.5px solid var(--accent);border-radius:6px;padding:9px 18px;font-weight:600}
+.btn:hover:not(:disabled){filter:brightness(1.1)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--ink)}
+.btn.ghost:hover:not(:disabled){background:var(--ink);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.lock-note{font-size:13px;color:var(--ink2)}
+.foot{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px;align-items:center}
+.foot span{font-size:13px;color:var(--ink2)}
+@media (max-width:720px){.hero{grid-template-columns:1fr}}
+@media (max-width:560px){.node{grid-template-columns:52px 1fr}.num{font-size:40px}.side{grid-column:1/-1;grid-auto-flow:column;justify-content:space-between;align-items:center;justify-items:start}}
+</style>
+
+<style>
+.code{background:var(--code-bg);color:var(--code-ink);border-radius:6px;padding:10px 0;font:400 14px/1.6 var(--mono);overflow-x:auto;margin:14px 0}
+.ln{display:flex;gap:14px;padding:0 14px;white-space:pre;min-width:max-content}
+.ln i{font-style:normal;color:#5d7394;width:2ch;text-align:right;user-select:none;flex:none}
+button.ln{width:100%;text-align:left;background:none;border:0;border-radius:0;font:inherit;color:inherit}
+button.ln:hover:not(:disabled){background:rgba(255,255,255,.09)}
+.ln.sel{background:rgba(47,75,255,.45)!important}
+.ln.good{background:rgba(19,128,90,.5)!important}
+.ln.bad{background:rgba(198,47,58,.55)!important}
+button.ln:disabled{cursor:default}
+.t-c{color:#6f86a6;font-style:italic}.t-s{color:#9ad98b}.t-d{color:#7fd1ff}.t-m{color:#ff7ab2}.t-k{color:#ffb454}.t-self{color:#8fb8ff}.t-p{color:#ff9d9d}.t-n{color:#f0a8ff}
+.slot{display:inline-block;min-width:7ch;min-height:1.5em;vertical-align:baseline;border:1.5px dashed #7d93b5;border-radius:4px;background:rgba(255,255,255,.07);color:#fff;font:inherit;padding:0 8px;text-align:center}
+.slot.filled{border-style:solid;border-color:var(--accent);background:var(--accent)}
+.slot.good{border-style:solid;border-color:#3fbf8c;background:rgba(19,128,90,.6)}
+.slot.bad{border-style:solid;border-color:#ff6f7a;background:rgba(198,47,58,.65)}
+.slot:disabled{cursor:default}
+</style>
+
+<style>
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.bar .ttl{flex:1;min-width:160px;font-weight:600}
+.bar .lv{font-family:var(--display);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-right:8px}
+.battery{display:flex;gap:4px;padding:4px;border:1.5px solid var(--ink);border-radius:5px;background:var(--card)}
+.battery span{width:20px;height:12px;border-radius:2px;border:1.5px solid var(--line)}
+.battery span.on{background:var(--good);border-color:var(--good)}
+.battery.low span.on{background:var(--bad);border-color:var(--bad)}
+.prog{display:flex;gap:6px;margin-bottom:14px}
+.prog span{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.prog span.done{background:var(--ink)}.prog span.now{background:var(--accent)}
+details.cheat{background:var(--card);border:1.5px solid var(--line);border-radius:6px;margin-bottom:14px}
+details.cheat summary{cursor:pointer;padding:9px 16px;font-weight:600}
+details.cheat .in{padding:0 16px 14px}
+.task{background:var(--card);border:1.5px solid var(--ink);border-radius:6px;padding:20px}
+.kind{margin:0 0 6px;font-family:var(--display);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.q{margin:0;font:600 20px/1.35 var(--body);text-wrap:balance}
+.q:focus{outline:none}
+.opts{display:grid;gap:8px;margin-top:14px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;background:#fff;border:1.5px solid var(--line);border-radius:6px;padding:11px 14px}
+.opt.mono span:last-child{font-family:var(--mono);font-size:14px}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt .mk{flex:none;width:28px;height:28px;display:grid;place-items:center;border:1.5px solid var(--ink);border-radius:4px;font:700 12px var(--display)}
+.opt.sel{border-color:var(--accent);background:#eaf0ff}
+.opt.good{border-color:var(--good);background:var(--good-bg)}
+.opt.bad{border-color:var(--bad);background:var(--bad-bg)}
+.opt:disabled{cursor:default}
+.hint{margin:14px 0 6px;font-size:14px;color:var(--ink2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip,.pl{background:#fff;border:1.5px solid var(--ink);border-radius:6px;padding:6px 12px;font:500 14px var(--mono)}
+.chip:disabled{opacity:.3;cursor:default}
+.pl{display:block;text-align:left;white-space:pre;margin:0 0 6px}
+.pool{overflow-x:auto}
+.empty{color:#6f86a6;font-style:italic;padding:2px 14px;font-family:var(--body)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.fb{margin-top:16px;padding:14px 16px;border-left:5px solid;border-radius:4px}
+.fb.good{background:var(--good-bg);border-color:var(--good)}
+.fb.bad{background:var(--bad-bg);border-color:var(--bad)}
+.fb strong{font-family:var(--display);font-size:14px}
+.fb p{margin:6px 0 0}
+.fb .code{margin:10px 0 0}
+@keyframes shake{20%{transform:translateX(-6px)}50%{transform:translateX(6px)}80%{transform:translateX(-3px)}}
+.shake{animation:shake .35s}
+.brief{background:var(--card);border:1.5px solid var(--ink);border-radius:6px;padding:22px}
+.brief .num{font-size:64px;text-align:left}
+.brief h2{font-size:26px;margin:4px 0 8px}
+.brief ul{margin:12px 0;padding-left:20px;display:grid;gap:6px}
+.brief code,.fb code,details code{font:500 13.5px var(--mono);background:#e3ebf5;border-radius:4px;padding:1px 6px}
+.result{background:var(--card);border:1.5px solid var(--ink);border-radius:6px;padding:28px 22px;text-align:center}
+.result h2{font-size:28px;margin:6px 0 10px}
+.result .big{font-size:48px;letter-spacing:6px;color:var(--line)}
+.result .big b{color:var(--star);font-weight:400}
+.result p{max-width:52ch;margin:0 auto 10px;color:var(--ink2)}
+.result .actions{justify-content:center}
+</style>
+
+<script>
+/* ===== Данные: уровни и задания ===== */
+const MAXLIVES = 4;
+const dd = s => s.replace(/^\n/, '').replace(/\n\s*$/, '');
+
+const BOSS_CLASS = dd(`
+class Robot:
+    count = 0
+
+    def __init__(self, name):
+        self.__name = name
+        Robot.count += 1
+
+    @property
+    def name(self):
+        return self.__name
+
+    def __str__(self):
+        return f"Робот {self.name}"
+`);
+
+const PROP_CLASS = dd(`
+class Robot:
+    def __init__(self, energy):
+        self.energy = energy
+
+    @property
+    def energy(self):
+        return self.__energy
+
+    @energy.setter
+    def energy(self, value):
+        if value < 0:
+            raise ValueError("Энергия < 0")
+        self.__energy = value
+`);
+
+const LEVELS = [
+{
+  id: 1, name: `Чертёж`, topic: `Классы и объекты`, tags: ['class', '__init__', 'self'],
+  brief: {
+    lead: `Класс это чертёж, объект это конкретный робот, собранный по чертежу. По одному чертежу можно собрать сколько угодно роботов.`,
+    points: [
+      `<code>class Robot:</code> описывает, какими бывают роботы.`,
+      `<code>__init__</code> запускается сам при создании объекта и задаёт начальные значения.`,
+      `<code>self</code> это тот объект, с которым работаем. Через него читаем и пишем атрибуты: <code>self.name</code>.`,
+      `Метод это функция внутри класса. Первым параметром у него всегда <code>self</code>.`
+    ],
+    code: dd(`
+class Robot:
+    def __init__(self, name, energy):
+        self.name = name
+        self.energy = energy
+
+    def say_hi(self):
+        print("Я", self.name)
+
+bip = Robot("Бип", 100)
+bip.say_hi()          # Я Бип
+`)
+  },
+  tasks: [
+  { type: 'choice', q: `Что выведет код?`, mono: true,
+    code: dd(`
+class Robot:
+    def __init__(self, name):
+        self.name = name
+
+r = Robot("Бип")
+print(r.name)
+`),
+    options: [`Бип`, `name`, `Robot`, `Ошибка`], answer: 0,
+    why: `Метод <code>__init__</code> сработал при создании <code>r</code> и сохранил «Бип» в <code>self.name</code>. Выражение <code>r.name</code> возвращает это значение.` },
+  { type: 'fill', q: `Заполни пропуски: объяви класс с конструктором, который сохраняет имя робота.`,
+    code: dd(`
+[[0]] Robot:
+    def [[1]](self, name):
+        self.[[2]] = name
+`),
+    chips: ['class', 'def', '__init__', '__str__', 'name', 'self'], answer: ['class', '__init__', 'name'],
+    why: `Класс объявляют словом <code>class</code>. Конструктор называется <code>__init__</code>. Атрибут хранится как <code>self.name</code>, а в него кладётся параметр <code>name</code>.` },
+  { type: 'bug', q: `Вызов <code>Robot("Бип", 100)</code> падает с TypeError. В какой строке ошибка?`,
+    code: dd(`
+class Robot:
+    def __init__(name, energy):
+        self.name = name
+        self.energy = energy
+`),
+    answer: 1,
+    why: `Первым параметром любого метода должен быть <code>self</code>. Без него <code>name</code> получит сам объект, а настоящему имени параметров не хватит.` },
+  { type: 'order', q: `Собери класс. Метод <code>charge</code> прибавляет роботу 10 единиц энергии.`,
+    lines: [
+      `class Robot:`,
+      `    def __init__(self):`,
+      `        self.energy = 0`,
+      `    def charge(self):`,
+      `        self.energy += 10`
+    ],
+    why: `Сначала заголовок класса, затем конструктор с его телом, затем метод <code>charge</code>. Отступы показывают, что чему принадлежит.` },
+  { type: 'choice', q: `Что выведет код?`, mono: true,
+    code: dd(`
+a = Robot("Бип")
+b = Robot("Буп")
+b.name = "Бзз"
+print(a.name, b.name)
+`),
+    options: [`Бип Бзз`, `Бзз Бзз`, `Бип Буп`, `Ошибка`], answer: 0,
+    why: `У каждого объекта свой набор атрибутов. Изменение <code>b.name</code> не трогает <code>a.name</code>.` }
+  ]
+},
+{
+  id: 2, name: `Заводская табличка`, topic: `Магические методы`, tags: ['__str__', '__eq__', '__len__', '__add__'],
+  brief: {
+    lead: `Магические (dunder) методы называются с двумя подчёркиваниями с каждой стороны. Их не вызывают вручную: Python сам обращается к ним в нужный момент.`,
+    points: [
+      `<code>print(r)</code> вызывает <code>__str__</code>. Без него увидишь что-то вроде <code>&lt;__main__.Robot object at 0x...&gt;</code>.`,
+      `<code>a == b</code> вызывает <code>__eq__</code>. Без него сравниваются не значения, а сами объекты.`,
+      `<code>len(x)</code> вызывает <code>__len__</code>, а <code>a + b</code> вызывает <code>__add__</code>.`,
+      `<code>__str__</code> обязан вернуть строку через <code>return</code>, а не напечатать её.`
+    ],
+    code: dd(`
+class Robot:
+    def __init__(self, name, energy):
+        self.name = name
+        self.energy = energy
+
+    def __str__(self):             # print(bip)
+        return f"Робот {self.name}"
+
+    def __eq__(self, other):       # bip == bup
+        return self.name == other.name
+
+    def __add__(self, other):      # bip + bup
+        return self.energy + other.energy
+`)
+  },
+  tasks: [
+  { type: 'choice', q: `В классе нет метода <code>__str__</code>. Что выведет <code>print(Robot("Бип"))</code>?`, mono: false,
+    options: [`Что-то вроде <__main__.Robot object at 0x...>`, `Бип`, `Robot`, `Ошибку`], answer: 0,
+    why: `Без <code>__str__</code> Python не знает, как красиво показать объект, и печатает тип с адресом в памяти.` },
+  { type: 'fill', q: `Заполни пропуски, чтобы <code>print(robot)</code> выводил «Робот Бип».`,
+    code: dd(`
+class Robot:
+    def __init__(self, name):
+        self.name = name
+
+    def [[0]](self):
+        [[1]] f"Робот {self.name}"
+`),
+    chips: ['__str__', '__init__', 'return', 'print', 'str'], answer: ['__str__', 'return'],
+    why: `<code>print</code> обращается к методу <code>__str__</code>, а метод должен вернуть строку через <code>return</code>.` },
+  { type: 'choice', q: `Что выведет код?`, mono: true,
+    code: dd(`
+class Robot:
+    def __init__(self, name):
+        self.name = name
+
+    def __eq__(self, other):
+        return self.name == other.name
+
+a = Robot("Бип")
+b = Robot("Бип")
+print(a == b)
+`),
+    options: [`True`, `False`, `Ошибка`, `None`], answer: 0,
+    why: `Оператор <code>==</code> вызвал <code>__eq__</code>, который сравнил имена. Имена одинаковые, поэтому <code>True</code>. Без <code>__eq__</code> результат был бы <code>False</code>: это два разных объекта.` },
+  { type: 'choice', q: `Что выведет код?`, mono: true,
+    code: dd(`
+class Battery:
+    def __init__(self, cells):
+        self.cells = cells
+
+    def __len__(self):
+        return len(self.cells)
+
+b = Battery(["A", "B", "C"])
+print(len(b))
+`),
+    options: [`3`, `1`, `Ошибка`, `['A', 'B', 'C']`], answer: 0,
+    why: `<code>len(b)</code> вызывает <code>b.__len__()</code>, а тот возвращает длину списка ячеек: 3.` },
+  { type: 'choice', q: `Что выведет код?`, mono: true,
+    code: dd(`
+class Energy:
+    def __init__(self, value):
+        self.value = value
+
+    def __add__(self, other):
+        return Energy(self.value + other.value)
+
+total = Energy(30) + Energy(20)
+print(total.value)
+`),
+    options: [`50`, `30`, `Ошибка`, `Energy(50)`], answer: 0,
+    why: `Знак <code>+</code> вызвал <code>__add__</code>, и тот вернул новый объект <code>Energy</code> со значением 30 + 20 = 50.` },
+  { type: 'bug', q: `<code>print(r)</code> выводит адрес объекта вместо имени. В какой строке ошибка?`,
+    code: dd(`
+class Robot:
+    def __init__(self, name):
+        self.name = name
+    def __str_(self):
+        return f"Робот {self.name}"
+`),
+    answer: 3,
+    why: `Имя метода написано с одним подчёркиванием в конце. Python ищет ровно <code>__str__</code>, поэтому свой метод он не находит.` }
+  ]
+},
+{
+  id: 3, name: `Цех и инструменты`, topic: `Статические методы и методы класса`, tags: ['@staticmethod', '@classmethod', 'cls'],
+  brief: {
+    lead: `Обычный метод работает с конкретным объектом. Но бывают задачи, где объект не нужен: тогда пригодятся статические методы и методы класса.`,
+    points: [
+      `Атрибут класса общий для всех объектов. Его пишут в теле класса, вне методов.`,
+      `<code>@staticmethod</code> это обычная функция внутри класса. Она не получает ни <code>self</code>, ни <code>cls</code>. Вызывается через класс.`,
+      `<code>@classmethod</code> получает первым параметром сам класс (<code>cls</code>). Часто нужен, чтобы создавать объекты другим способом.`
+    ],
+    code: dd(`
+class Robot:
+    count = 0                       # атрибут класса: один на всех
+
+    def __init__(self, name):
+        self.name = name
+        Robot.count += 1
+
+    @staticmethod
+    def is_valid_name(name):        # нет ни self, ни cls
+        return len(name) > 0
+
+    @classmethod
+    def from_string(cls, text):     # cls это сам класс Robot
+        return cls(text.strip())
+
+print(Robot.is_valid_name("Бип"))   # True
+bip = Robot.from_string(" Бип ")
+print(Robot.count)                  # 1
+`)
+  },
+  tasks: [
+  { type: 'choice', q: `Какой декоратор нужно поставить, чтобы <code>Robot.is_valid_name("Бип")</code> работал без <code>self</code>?`, mono: true,
+    code: dd(`
+class Robot:
+    ______
+    def is_valid_name(name):
+        return len(name) > 0
+`),
+    options: [`@staticmethod`, `@classmethod`, `@property`, `@self`], answer: 0,
+    why: `Функции, которой не нужны ни объект, ни класс, подходит <code>@staticmethod</code>. <code>@classmethod</code> потребовал бы параметр <code>cls</code>.` },
+  { type: 'choice', q: `Что выведет код?`, mono: true,
+    code: dd(`
+class Robot:
+    count = 0
+
+    def __init__(self):
+        Robot.count += 1
+
+a = Robot()
+b = Robot()
+print(Robot.count)
+`),
+    options: [`2`, `0`, `1`, `Ошибка`], answer: 0,
+    why: `<code>count</code> принадлежит классу и существует в одном экземпляре. Каждое создание робота увеличивает общий счётчик.` },
+  { type: 'fill', q: `Сделай альтернативный конструктор: метод, который создаёт робота из строки.`,
+    code: dd(`
+class Robot:
+    def __init__(self, name):
+        self.name = name
+
+    @[[0]]
+    def from_string([[1]], text):
+        return [[2]](text.strip())
+`),
+    chips: ['classmethod', 'staticmethod', 'cls', 'cls', 'self', 'property'], answer: ['classmethod', 'cls', 'cls'],
+    why: `Метод класса помечают <code>@classmethod</code>. Первый параметр принято называть <code>cls</code>: это сам класс, и <code>cls(...)</code> создаёт нового робота.` },
+  { type: 'bug', q: `Вызов <code>Robot.beep()</code> падает с TypeError. В какой строке ошибка?`,
+    code: dd(`
+class Robot:
+    @staticmethod
+    def beep(self):
+        return "Бип!"
+`),
+    answer: 2,
+    why: `Статический метод не получает <code>self</code>. Параметр <code>self</code> здесь лишний, и Python требует передать его вручную.` },
+  { type: 'choice', q: `Что выведет код?`, mono: true,
+    code: dd(`
+class Robot:
+    def __init__(self, name):
+        self.name = name
+
+    @classmethod
+    def from_string(cls, text):
+        return cls(text.strip())
+
+r = Robot.from_string("  Бип  ")
+print(r.name, type(r).__name__)
+`),
+    options: [`Бип Robot`, `  Бип   Robot`, `Бип str`, `Ошибка`], answer: 0,
+    why: `Метод <code>strip()</code> убрал пробелы, а <code>cls</code> оказался классом <code>Robot</code>, поэтому получился объект типа <code>Robot</code>.` }
+  ]
+},
+{
+  id: 4, name: `Сейф`, topic: `Уровни доступа к атрибутам`, tags: ['public', '_protected', '__private'],
+  brief: {
+    lead: `В Python нет настоящих запретов. Уровни доступа это договорённости, и только двойное подчёркивание немного усложняет доступ.`,
+    points: [
+      `<code>name</code> публичный: пользуйся откуда угодно.`,
+      `<code>_name</code> защищённый по договорённости: «это внутреннее, снаружи не трогай». Технически доступ есть.`,
+      `<code>__name</code> приватный: Python переименует его в <code>_Класс__name</code> (name mangling), и обращение <code>obj.__name</code> снаружи даст AttributeError.`,
+      `Внутри класса приватный атрибут доступен под своим именем <code>self.__name</code>.`
+    ],
+    code: dd(`
+class Safe:
+    def __init__(self):
+        self.label = "Сейф"        # публичный
+        self._owner = "Анна"       # защищённый (по договорённости)
+        self.__code = 1234         # приватный
+
+s = Safe()
+print(s.label)         # Сейф
+print(s._owner)        # Анна: работает, но так не принято
+print(s._Safe__code)   # 1234: обходной путь, для отладки
+print(s.__code)        # AttributeError
+`)
+  },
+  tasks: [
+  { type: 'choice', q: `Что означает одно подчёркивание в начале имени, например <code>_energy</code>?`, mono: false,
+    options: [`Договорённость: атрибут внутренний, снаружи его не трогают`, `Python запрещает доступ к нему снаружи`, `Атрибут принадлежит классу, а не объекту`, `Атрибут можно только читать`], answer: 0,
+    why: `Одно подчёркивание это сигнал другим программистам. Python доступ не блокирует.` },
+  { type: 'choice', q: `Что выведет код?`, mono: true,
+    code: dd(`
+class Safe:
+    def __init__(self):
+        self._owner = "Анна"
+
+s = Safe()
+print(s._owner)
+`),
+    options: [`Анна`, `AttributeError`, `None`, `_owner`], answer: 0,
+    why: `Защищённость по договорённости ничего не запрещает: атрибут читается как обычный.` },
+  { type: 'choice', q: `Что произойдёт при запуске кода?`, mono: true,
+    code: dd(`
+class Safe:
+    def __init__(self):
+        self.__code = 1234
+
+s = Safe()
+print(s.__code)
+`),
+    options: [`1234`, `AttributeError`, `None`, `SyntaxError`], answer: 1,
+    why: `Python переименовал <code>__code</code> в <code>_Safe__code</code>. Имени <code>__code</code> снаружи больше нет.` },
+  { type: 'fill', q: `Впиши настоящее имя приватного атрибута, чтобы код вывел 1234. Так обходят защиту только при отладке.`,
+    code: dd(`
+class Safe:
+    def __init__(self):
+        self.__code = 1234
+
+s = Safe()
+print(s.[[0]])   # 1234
+`),
+    chips: ['_Safe__code', '__code', '_code', 'Safe__code'], answer: ['_Safe__code'],
+    why: `Правило такое: <code>_ИмяКласса__имя</code>. Для класса <code>Safe</code> и атрибута <code>__code</code> получается <code>_Safe__code</code>.` },
+  { type: 'bug', q: `Метод <code>reveal</code> падает с AttributeError. В какой строке ошибка?`,
+    code: dd(`
+class Robot:
+    def __init__(self):
+        self.__secret = "042"
+    def reveal(self):
+        return self.secret
+`),
+    answer: 4,
+    why: `Атрибут называется <code>__secret</code>, и внутри класса к нему обращаются под этим именем. А <code>self.secret</code> это совсем другое, несуществующее имя.` }
+  ]
+},
+{
+  id: 5, name: `Окошко приёмной`, topic: `Геттеры и сеттеры`, tags: ['get_x()', 'set_x()', 'проверка'],
+  brief: {
+    lead: `Чтобы не менять приватные атрибуты напрямую, к ним делают «окошко»: один метод отдаёт значение, другой принимает новое и может его проверить.`,
+    points: [
+      `Геттер (<code>get_energy</code>) возвращает значение атрибута через <code>return</code>.`,
+      `Сеттер (<code>set_energy</code>) записывает новое значение и заодно проверяет его.`,
+      `Так объект сам следит, чтобы в нём не оказалось мусора, например отрицательной энергии.`
+    ],
+    code: dd(`
+class Robot:
+    def __init__(self, energy):
+        self.__energy = energy
+
+    def get_energy(self):
+        return self.__energy
+
+    def set_energy(self, value):
+        if value < 0:
+            print("Энергия не может быть отрицательной")
+        else:
+            self.__energy = value
+
+r = Robot(50)
+r.set_energy(-5)        # сообщение, значение не изменилось
+print(r.get_energy())   # 50
+`)
+  },
+  tasks: [
+  { type: 'choice', q: `Что выведет последняя строка, если в сеттере есть проверка на отрицательные значения?`, mono: true,
+    code: dd(`
+r = Robot(50)
+r.set_energy(-5)
+print(r.get_energy())
+`),
+    options: [`50`, `-5`, `None`, `Ошибка`], answer: 0,
+    why: `Сеттер увидел, что -5 меньше нуля, сообщил об этом и не изменил атрибут. Геттер вернул прежние 50.` },
+  { type: 'fill', q: `Допиши геттер и сеттер.`,
+    code: dd(`
+class Robot:
+    def __init__(self, energy):
+        self.__energy = energy
+
+    def [[0]](self):
+        [[1]] self.__energy
+
+    def set_energy(self, value):
+        self.__energy = [[2]]
+`),
+    chips: ['get_energy', 'set_energy', 'return', 'print', 'value', 'energy'], answer: ['get_energy', 'return', 'value'],
+    why: `Геттер называют <code>get_...</code> и он делает <code>return</code>. В сеттере в атрибут записывают параметр <code>value</code>.` },
+  { type: 'choice', q: `Зачем нужен сеттер, если можно просто написать <code>r.energy = -5</code>?`, mono: false,
+    options: [`Чтобы проверить значение до записи`, `Чтобы код работал быстрее`, `Без сеттера атрибут нельзя создать`, `Сеттер обязан возвращать новое значение`], answer: 0,
+    why: `Главная польза сеттера в контроле: можно отклонить неправильное значение или привести его к нужному виду.` },
+  { type: 'order', q: `Собери сеттер: энергию меняем только если значение не отрицательное, иначе выводим сообщение.`,
+    lines: [
+      `    def set_energy(self, value):`,
+      `        if value >= 0:`,
+      `            self.__energy = value`,
+      `        else:`,
+      `            print("Энергия не может быть отрицательной")`
+    ],
+    why: `Условие проверяет значение, ветка <code>if</code> записывает его, ветка <code>else</code> сообщает об ошибке. Вложенность показывают отступы.` },
+  { type: 'bug', q: `<code>r.get_energy()</code> всегда возвращает <code>None</code>. В какой строке ошибка?`,
+    code: dd(`
+class Robot:
+    def __init__(self, energy):
+        self.__energy = energy
+    def get_energy(self):
+        self.__energy
+`),
+    answer: 4,
+    why: `Без <code>return</code> функция ничего не возвращает, то есть возвращает <code>None</code>. Значение вычисляется и тут же теряется.` }
+  ]
+},
+{
+  id: 6, name: `Умные поля`, topic: `property`, tags: ['@property', '@x.setter', 'read-only'],
+  brief: {
+    lead: `<code>@property</code> прячет геттер и сеттер за обычным атрибутом. Снаружи пишем <code>r.energy</code>, а Python вызывает нужный метод.`,
+    points: [
+      `<code>@property</code> над методом превращает его в атрибут для чтения: <code>r.energy</code> без скобок.`,
+      `<code>@energy.setter</code> добавляет запись: <code>r.energy = 80</code> вызовет метод с проверкой. Имя метода должно совпадать.`,
+      `Если сеттера нет, атрибут получается только для чтения: присваивание вызовет AttributeError.`,
+      `В <code>__init__</code> пишем <code>self.energy = energy</code>: значение сразу пройдёт через сеттер.`
+    ],
+    code: PROP_CLASS + dd(`
+
+
+r = Robot(50)
+r.energy = 80
+print(r.energy)      # 80
+r.energy = -10       # ValueError
+`)
+  },
+  tasks: [
+  { type: 'choice', q: `Что выведет код?`, mono: true,
+    code: PROP_CLASS + `\n\nr = Robot(50)\nr.energy = 80\nprint(r.energy)`,
+    options: [`80`, `50`, `Ошибка`, `<bound method ...>`], answer: 0,
+    why: `Присваивание вызвало сеттер, значение 80 прошло проверку и сохранилось. Чтение <code>r.energy</code> вызвало геттер и вернуло 80.` },
+  { type: 'fill', q: `Допиши свойство: геттер и сеттер для <code>energy</code>.`,
+    code: dd(`
+class Robot:
+    def __init__(self, energy):
+        self.__energy = energy
+
+    @[[0]]
+    def energy(self):
+        return self.__energy
+
+    @[[1]].setter
+    def energy(self, value):
+        self.__energy = value
+`),
+    chips: ['property', 'energy', 'setter', 'getter', 'staticmethod'], answer: ['property', 'energy'],
+    why: `Геттер помечают <code>@property</code>. Сеттер помечают <code>@имя_свойства.setter</code>, то есть здесь <code>@energy.setter</code>.` },
+  { type: 'choice', q: `Что произойдёт при последней строке?`, mono: false,
+    code: dd(`
+class Robot:
+    def __init__(self):
+        self.__energy = 100
+
+    @property
+    def energy(self):
+        return self.__energy
+
+r = Robot()
+r.energy = 50
+`),
+    options: [`Энергия станет 50`, `AttributeError: у свойства нет сеттера`, `Ничего, присваивание молча игнорируется`, `SyntaxError`], answer: 1,
+    why: `Свойство без сеттера доступно только для чтения. Это удобный способ защитить значение от изменений снаружи.` },
+  { type: 'choice', q: `Что произойдёт при выполнении последней строки?`, mono: false,
+    code: PROP_CLASS + `\n\nr = Robot(50)\nr.energy = -10`,
+    options: [`ValueError: сеттер отклонит значение`, `Энергия станет -10`, `Энергия останется 50, без сообщений`, `AttributeError`], answer: 0,
+    why: `Сеттер проверил значение и выполнил <code>raise ValueError</code>. Объект остался в корректном состоянии.` },
+  { type: 'bug', q: `После <code>r.energy = 5</code> Python сообщает, что у свойства нет сеттера. В какой строке ошибка?`,
+    code: dd(`
+class Robot:
+    def __init__(self, energy):
+        self.__energy = energy
+    @property
+    def energy(self):
+        return self.__energy
+    @energy.setter
+    def energy_value(self, value):
+        self.__energy = value
+`),
+    answer: 7,
+    why: `Метод сеттера должен называться так же, как свойство: <code>energy</code>. С другим именем получается отдельное свойство, а у <code>energy</code> сеттера по-прежнему нет.` }
+  ]
+},
+{
+  id: 7, name: `Сборка Бипа`, topic: `Финал: всё вместе`, tags: ['класс', 'property', 'dunder', 'доступ'],
+  brief: {
+    lead: `Финальный уровень. Бип собирается из всего, что ты уже умеешь: атрибут класса, приватное поле, свойство и магический метод.`,
+    points: [
+      `Читай класс внимательно: ответ часто прячется в одной строке.`,
+      `Вспомни про <code>__</code> у приватных полей, про <code>return</code> в <code>__str__</code> и про имя сеттера.`
+    ],
+    code: BOSS_CLASS
+  },
+  tasks: [
+  { type: 'choice', q: `Что выведет код?`, mono: true,
+    code: BOSS_CLASS + `\n\na = Robot("Бип")\nb = Robot("Буп")\nprint(a, Robot.count)`,
+    options: [`Робот Бип 2`, `Робот Бип 1`, `Бип 2`, `Ошибка`], answer: 0,
+    why: `<code>print</code> вызвал <code>__str__</code> и получил «Робот Бип». Роботов создано двое, поэтому общий счётчик равен 2.` },
+  { type: 'choice', q: `Какая из команд вызовет ошибку?`, mono: true,
+    code: BOSS_CLASS + `\n\na = Robot("Бип")`,
+    options: [`print(a.name)`, `print(Robot.count)`, `print(a.__name)`, `print(str(a))`], answer: 2,
+    why: `Атрибут <code>__name</code> приватный: снаружи его имя изменено на <code>_Robot__name</code>. Читать имя нужно через свойство <code>a.name</code>.` },
+  { type: 'fill', q: `Допиши класс: имя доступно как свойство, а два робота с одинаковыми именами считаются равными.`,
+    code: dd(`
+class Robot:
+    def __init__(self, name):
+        self.__name = name
+
+    [[0]]
+    def name(self):
+        return self.__name
+
+    def [[1]](self, other):
+        return self.name == other.name
+`),
+    chips: ['@property', '@staticmethod', '@classmethod', '__eq__', '__str__', '__len__'], answer: ['@property', '__eq__'],
+    why: `Чтение без скобок даёт <code>@property</code>. Оператор <code>==</code> обслуживается методом <code>__eq__</code>.` },
+  { type: 'bug', q: `<code>print(robot)</code> падает с TypeError: <code>__str__</code> вернул не строку. В какой строке ошибка?`,
+    code: dd(`
+class Robot:
+    def __init__(self, name):
+        self.__name = name
+    def __str__(self):
+        print(self.__name)
+`),
+    answer: 4,
+    why: `<code>__str__</code> должен вернуть строку через <code>return</code>. Здесь строка печатается, а метод возвращает <code>None</code>.` },
+  { type: 'order', q: `Собери свойство <code>energy</code>: сначала геттер, потом сеттер.`,
+    lines: [
+      `    @property`,
+      `    def energy(self):`,
+      `        return self.__energy`,
+      `    @energy.setter`,
+      `    def energy(self, value):`,
+      `        self.__energy = value`
+    ],
+    why: `Сеттер можно объявить только после геттера: декоратор <code>@energy.setter</code> опирается на уже существующее свойство <code>energy</code>.` },
+  { type: 'choice', q: `Какое утверждение верно?`, mono: false,
+    options: [`@property позволяет читать r.energy без скобок, а в сеттере можно проверять значение`, `__init__ нужно вызывать вручную после создания объекта`, `@staticmethod первым параметром получает cls`, `Имя _name не позволяет читать атрибут снаружи`], answer: 0,
+    why: `Остальные утверждения неверны: <code>__init__</code> вызывается автоматически, <code>cls</code> получает <code>@classmethod</code>, а одно подчёркивание только договорённость.` }
+  ]
+}
+];
+
+/* ===== Помощники ===== */
+const app = document.getElementById('app');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const TOK = /(#.*)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(@[\w.]+)|(\b__\w+__\b)|\b(class|def|return|if|else|elif|raise|import|from|None|True|False|print|len|for|in|and|or|not)\b|\b(self|cls)\b|(\b_{1,2}[A-Za-z]\w*)|(\b\d+\b)/g;
+function hl(src) {
+  let out = '', last = 0, m;
+  TOK.lastIndex = 0;
+  while ((m = TOK.exec(src))) {
+    out += esc(src.slice(last, m.index));
+    const c = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'd' : m[4] ? 'm' : m[5] ? 'k' : m[6] ? 'self' : m[7] ? 'p' : 'n';
+    out += '<span class="t-' + c + '">' + esc(m[0]) + '</span>';
+    last = TOK.lastIndex;
+  }
+  return out + esc(src.slice(last));
+}
+function shuffle(a) {
+  const r = a.slice();
+  for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
+  return r;
+}
+const starsHtml = n => '<span class="stars" aria-label="Звёзд: ' + n + ' из 3">' + [1, 2, 3].map(i => i <= n ? '<b>★</b>' : '★').join('') + '</span>';
+
+/* ===== Состояние ===== */
+let S = { progress: {}, unlockAll: false };
+let V = { name: 'map', li: 0 };
+let G = null;
+let FOCUS = null;
+let wipeArmed = false;
+const KEY = 'robomaster.v1';
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.progress) return v; } catch (e) {} return null; }
+const isOpen = i => S.unlockAll || i === 0 || (S.progress[LEVELS[i - 1].id] || 0) >= 1;
+const totalStars = () => LEVELS.reduce((s, L) => s + (S.progress[L.id] || 0), 0);
+
+function initTask() {
+  const task = LEVELS[G.li].tasks[G.ti];
+  const t = { checked: false, ok: false };
+  if (task.type === 'choice') { t.perm = shuffle(task.options.map((_, i) => i)); t.sel = null; }
+  if (task.type === 'fill') { t.slots = task.answer.map(() => null); t.chipOrder = shuffle(task.chips.map((_, i) => i)); }
+  if (task.type === 'bug') { t.sel = null; }
+  if (task.type === 'order') {
+    t.picked = []; t.pool = shuffle(task.lines.map((_, i) => i));
+    if (t.pool.every((v, i) => v === i)) t.pool.reverse();
+  }
+  G.t = t; FOCUS = 'q';
+}
+const fillOk = (task, k, txt) => [].concat(task.answer[k]).includes(txt);
+function isCorrect(task, t) {
+  if (task.type === 'choice') return t.perm[t.sel] === task.answer;
+  if (task.type === 'fill') return t.slots.every((ci, k) => ci != null && fillOk(task, k, task.chips[ci]));
+  if (task.type === 'bug') return t.sel === task.answer;
+  return t.picked.length === task.lines.length && t.picked.every((v, i) => v === i);
+}
+function canCheck(task, t) {
+  if (task.type === 'choice' || task.type === 'bug') return t.sel !== null;
+  if (task.type === 'fill') return t.slots.every(x => x !== null);
+  return t.picked.length === task.lines.length;
+}
+</script>
+
+<script>
+/* ===== Отрисовка ===== */
+function codeBlock(src, o) {
+  o = o || {};
+  const lines = src.split('\n');
+  return '<div class="code">' + lines.map((ln, n) => {
+    let inner;
+    if (o.slot && /\[\[\d+\]\]/.test(ln)) {
+      inner = ln.split(/\[\[(\d+)\]\]/).map((part, idx) => idx % 2 ? o.slot(+part) : hl(part)).join('');
+    } else inner = hl(ln);
+    const num = '<i>' + (n + 1) + '</i>';
+    if (o.bug && ln.trim() !== '') {
+      let c = 'ln';
+      if (o.checked) { if (n === o.answer) c += ' good'; else if (n === o.sel) c += ' bad'; } else if (n === o.sel) c += ' sel';
+      return '<button class="' + c + '" data-act="line" data-i="' + n + '"' + (o.checked ? ' disabled' : '') + '>' + num + '<span>' + inner + '</span></button>';
+    }
+    return '<div class="ln">' + num + '<span>' + (inner || ' ') + '</span></div>';
+  }).join('') + '</div>';
+}
+const KIND = { choice: 'Выбери ответ', fill: 'Заполни пропуски', bug: 'Найди ошибку', order: 'Собери код' };
+const LET = ['А', 'Б', 'В', 'Г'];
+
+function renderMap() {
+  const nodes = LEVELS.map((L, i) => {
+    const open = isOpen(i), st = S.progress[L.id] || 0;
+    return '<li class="node' + (open ? '' : ' locked') + (st ? ' done' : '') + '">' +
+      '<div class="num" aria-hidden="true">' + L.id + '</div>' +
+      '<div><h3>' + L.name + '</h3><p class="topic">' + L.topic + '</p><div class="tags">' + L.tags.map(t => '<code>' + esc(t) + '</code>').join('') + '</div></div>' +
+      '<div class="side">' + starsHtml(st) +
+      (open ? '<button class="btn' + (st ? ' ghost' : '') + '" data-act="open" data-li="' + i + '">' + (st ? 'Играть снова' : 'Начать') + '</button>'
+            : '<span class="lock-note">Пройди уровень ' + LEVELS[i - 1].id + '</span>') +
+      '</div></li>';
+  }).join('');
+  return '<section class="hero"><div><h1>Собери робота на Python</h1><p>Семь уровней про классы, магические методы, статические методы, доступ к атрибутам, геттеры, сеттеры и property. В каждом уровне четыре заряда батареи. Чем меньше ошибок, тем больше звёзд.</p></div>' +
+    codeBlock(dd(`
+bip = Robot("Бип", 100)
+print(bip)        # Робот Бип
+print(bip.energy) # 100
+`)) + '</section><ol class="nodes">' + nodes + '</ol>' +
+    '<div class="foot"><button class="btn ghost" data-act="unlock">' + (S.unlockAll ? 'Закрыть уровни обратно' : 'Режим преподавателя: открыть все уровни') + '</button>' +
+    '<button class="btn ghost" data-act="wipe">' + (wipeArmed ? 'Точно сбросить?' : 'Сбросить прогресс') + '</button><span>Прогресс хранится в этом браузере.</span></div>';
+}
+
+function briefHtml(L) {
+  return '<div class="num" aria-hidden="true">' + L.id + '</div><h2>' + L.name + '</h2><p>' + L.brief.lead + '</p><ul>' +
+    L.brief.points.map(p => '<li>' + p + '</li>').join('') + '</ul>' + codeBlock(L.brief.code);
+}
+function renderBrief() {
+  const L = LEVELS[V.li];
+  return '<section class="brief">' + briefHtml(L) +
+    '<div class="actions"><button class="btn" data-act="start" data-f="q">Начать уровень</button><button class="btn ghost" data-act="map">К карте</button></div></section>';
+}
+
+function taskBody(task, t) {
+  if (task.type === 'choice') {
+    const opts = t.perm.map((oi, k) => {
+      let c = 'opt' + (task.mono ? ' mono' : '');
+      if (t.checked) { if (oi === task.answer) c += ' good'; else if (k === t.sel) c += ' bad'; } else if (k === t.sel) c += ' sel';
+      return '<button class="' + c + '" data-act="opt" data-i="' + k + '"' + (t.checked ? ' disabled' : '') + '><span class="mk">' + LET[k] + '</span><span>' + esc(task.options[oi]) + '</span></button>';
+    }).join('');
+    return (task.code ? codeBlock(task.code) : '') + '<div class="opts">' + opts + '</div>';
+  }
+  if (task.type === 'fill') {
+    const slot = k => {
+      const ci = t.slots[k], txt = ci == null ? '' : task.chips[ci];
+      let c = 'slot';
+      if (t.checked) c += fillOk(task, k, txt) ? ' good' : ' bad'; else if (ci != null) c += ' filled';
+      return '<button class="' + c + '" data-act="slot" data-i="' + k + '"' + (t.checked ? ' disabled' : '') + ' aria-label="Пропуск ' + (k + 1) + '">' + (ci == null ? '&nbsp;' : esc(txt)) + '</button>';
+    };
+    const chips = t.chipOrder.map(ci => '<button class="chip" data-act="chip" data-i="' + ci + '"' + (t.checked || t.slots.includes(ci) ? ' disabled' : '') + '>' + esc(task.chips[ci]) + '</button>').join('');
+    return codeBlock(task.code, { slot }) + '<p class="hint">Нажимай на слова, чтобы вставить их по порядку. Нажми на вставленное слово, чтобы убрать его.</p><div class="chips">' + chips + '</div>';
+  }
+  if (task.type === 'bug') {
+    return codeBlock(task.code, { bug: true, sel: t.sel, answer: task.answer, checked: t.checked }) + '<p class="hint">Нажми на строку с ошибкой.</p>';
+  }
+  const picked = t.picked.length
+    ? '<div class="code">' + t.picked.map((li, pos) => {
+        let c = 'ln';
+        if (t.checked) c += li === pos ? ' good' : ' bad';
+        return '<button class="' + c + '" data-act="unpick" data-i="' + pos + '"' + (t.checked ? ' disabled' : '') + '><i>' + (pos + 1) + '</i><span>' + hl(task.lines[li]) + '</span></button>';
+      }).join('') + '</div>'
+    : '<div class="code"><div class="empty">Нажимай на строки ниже, чтобы собрать код сверху вниз.</div></div>';
+  const pool = t.pool.filter(li => !t.picked.includes(li));
+  return picked + (pool.length ? '<p class="hint">Строки:</p><div class="pool">' + pool.map(li => '<button class="pl" data-act="pick" data-i="' + li + '"' + (t.checked ? ' disabled' : '') + '>' + esc(task.lines[li]) + '</button>').join('') + '</div>' : '') +
+    (t.picked.length && !t.checked ? '<div class="actions"><button class="btn ghost" data-act="resetorder">Начать заново</button></div>' : '');
+}
+
+function feedback(task, t) {
+  let reveal = '';
+  if (!t.ok) {
+    if (task.type === 'choice') reveal = '<p>Правильный ответ: <code>' + esc(task.options[task.answer]) + '</code></p>';
+    if (task.type === 'fill') reveal = '<p>Правильно так:</p>' + codeBlock(task.code.replace(/\[\[(\d+)\]\]/g, (_, k) => [].concat(task.answer[k])[0]));
+    if (task.type === 'bug') reveal = '<p>Ошибка в строке ' + (task.answer + 1) + '.</p>';
+    if (task.type === 'order') reveal = '<p>Правильный порядок:</p>' + codeBlock(task.lines.join('\n'));
+  }
+  return '<div class="fb ' + (t.ok ? 'good' : 'bad') + '" role="status"><strong>' + (t.ok ? 'Верно!' : 'Не совсем.') + '</strong>' + reveal + '<p>' + task.why + '</p></div>';
+}
+
+function renderPlay() {
+  const L = LEVELS[G.li], task = L.tasks[G.ti], t = G.t;
+  const last = G.ti === L.tasks.length - 1;
+  const cells = Array.from({ length: MAXLIVES }, (_, i) => '<span class="' + (i < G.lives ? 'on' : '') + '"></span>').join('');
+  const prog = L.tasks.map((_, i) => '<span class="' + (i < G.ti || (i === G.ti && t.checked) ? 'done' : i === G.ti ? 'now' : '') + '"></span>').join('');
+  const nextLabel = G.lives === 0 ? 'Продолжить' : last ? 'Завершить уровень' : 'Дальше';
+  return '<section><div class="bar"><button class="btn ghost" data-act="map">← Карта</button>' +
+    '<div class="ttl"><span class="lv">Уровень ' + L.id + '</span>' + L.name + ' · задание ' + (G.ti + 1) + ' из ' + L.tasks.length + '</div>' +
+    '<div class="battery' + (G.lives <= 1 ? ' low' : '') + '" role="img" aria-label="Заряд батареи: ' + G.lives + ' из ' + MAXLIVES + '">' + cells + '</div></div>' +
+    '<div class="prog" aria-hidden="true">' + prog + '</div>' +
+    '<details class="cheat"' + (G.showCheat ? ' open' : '') + '><summary>Шпаргалка по уровню</summary><div class="in">' + '<p>' + L.brief.lead + '</p><ul>' + L.brief.points.map(p => '<li>' + p + '</li>').join('') + '</ul>' + codeBlock(L.brief.code) + '</div></details>' +
+    '<article class="task' + (t.checked && !t.ok ? ' shake' : '') + '"><p class="kind">' + KIND[task.type] + '</p><h2 class="q" tabindex="-1" data-f="q">' + task.q + '</h2>' +
+    taskBody(task, t) +
+    '<div class="actions">' + (t.checked
+      ? '<button class="btn" data-act="next" data-f="next">' + nextLabel + '</button>'
+      : '<button class="btn" data-act="check"' + (canCheck(task, t) ? '' : ' disabled') + '>Проверить</button>') + '</div>' +
+    (t.checked ? feedback(task, t) : '') + '</article></section>';
+}
+
+function renderWin() {
+  const L = LEVELS[G.li], st = Math.max(1, 3 - G.mistakes), final = G.li === LEVELS.length - 1;
+  const msg = st === 3 ? 'Без единой ошибки.' : st === 2 ? 'Одна ошибка, хороший результат.' : 'Уровень пройден. Перечитай шпаргалку и попробуй добрать звёзды.';
+  const nextBtn = !final ? '<button class="btn" data-act="open" data-li="' + (G.li + 1) + '">Следующий уровень</button>' : '';
+  return '<section class="result"><p class="kind">Уровень ' + L.id + ' пройден</p><h2>' + (final ? 'Бип собран!' : L.name) + '</h2><div class="big" aria-label="Звёзд: ' + st + ' из 3">' + [1, 2, 3].map(i => i <= st ? '<b>★</b>' : '★').join('') + '</div>' +
+    '<p>' + msg + ' Ошибок: ' + G.mistakes + '.</p>' +
+    (final ? '<p>Ты прошёл все семь уровней начального курса ООП. Всего звёзд: ' + totalStars() + ' из ' + LEVELS.length * 3 + '.</p>' : '') +
+    '<div class="actions" style="margin-top:18px">' + nextBtn +
+    (st < 3 ? '<button class="btn ghost" data-act="again">Пройти ещё раз</button>' : '') +
+    '<button class="btn ghost" data-act="map">К карте</button></div></section>';
+}
+function renderFail() {
+  const L = LEVELS[G.li];
+  return '<section class="result"><p class="kind">Уровень ' + L.id + ' · ' + L.name + '</p><h2>Батарея села</h2><p>Четыре ошибки подряд расходуют весь заряд. Это нормально: перечитай шпаргалку и запусти уровень заново, задания перемешаются.</p>' +
+    '<div class="actions" style="margin-top:18px"><button class="btn" data-act="again">Попробовать снова</button><button class="btn ghost" data-act="brief">Перечитать шпаргалку</button><button class="btn ghost" data-act="map">К карте</button></div></section>';
+}
+
+let lastView = '';
+function render() {
+  document.getElementById('total').innerHTML = '<b>★</b> ' + totalStars() + ' / ' + LEVELS.length * 3;
+  app.innerHTML = V.name === 'map' ? renderMap() : V.name === 'brief' ? renderBrief() : V.name === 'play' ? renderPlay() : V.name === 'win' ? renderWin() : renderFail();
+  const key = V.name + (V.name === 'play' ? G.li + '-' + G.ti : V.li);
+  if (key !== lastView) { window.scrollTo(0, 0); lastView = key; }
+  if (FOCUS) { const f = app.querySelector('[data-f="' + FOCUS + '"]'); if (f) f.focus({ preventScroll: FOCUS === 'next' ? false : true }); FOCUS = null; }
+}
+
+function begin(li) {
+  G = { li, ti: 0, lives: MAXLIVES, mistakes: 0, showCheat: false };
+  initTask(); V = { name: 'play', li };
+}
+
+function act(a, d) {
+  const i = +d.i, task = G && V.name === 'play' ? LEVELS[G.li].tasks[G.ti] : null, t = G && G.t;
+  if (a !== 'wipe') wipeArmed = false;
+  switch (a) {
+    case 'open': V = { name: 'brief', li: +d.li }; FOCUS = 'q'; break;
+    case 'map': V = { name: 'map', li: 0 }; break;
+    case 'brief': V = { name: 'brief', li: G.li }; break;
+    case 'start': begin(V.li); break;
+    case 'again': begin(G.li); break;
+    case 'unlock': S.unlockAll = !S.unlockAll; save(); break;
+    case 'wipe':
+      if (!wipeArmed) { wipeArmed = true; break; }
+      S = { progress: {}, unlockAll: false }; wipeArmed = false; save(); break;
+    case 'opt': case 'line': t.sel = i; break;
+    case 'chip': { const k = t.slots.indexOf(null); if (k >= 0) t.slots[k] = i; break; }
+    case 'slot': t.slots[i] = null; break;
+    case 'pick': t.picked.push(i); break;
+    case 'unpick': t.picked.splice(i, 1); break;
+    case 'resetorder': t.picked = []; break;
+    case 'check':
+      t.checked = true; t.ok = isCorrect(task, t);
+      if (!t.ok) { G.lives--; G.mistakes++; }
+      FOCUS = 'next'; break;
+    case 'next':
+      if (G.lives === 0) { V = { name: 'fail', li: G.li }; break; }
+      if (G.ti === LEVELS[G.li].tasks.length - 1) {
+        const id = LEVELS[G.li].id, st = Math.max(1, 3 - G.mistakes);
+        S.progress[id] = Math.max(S.progress[id] || 0, st); save();
+        V = { name: 'win', li: G.li };
+      } else { G.ti++; initTask(); }
+      break;
+  }
+  render();
+}
+
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  act(b.dataset.act, b.dataset);
+});
+app.addEventListener('toggle', e => { if (G && e.target.matches && e.target.matches('details.cheat')) G.showCheat = e.target.open; }, true);
+
+function startApp(data) {
+  S = (data && data.progress) ? data : (load() || { progress: {}, unlockAll: false });
+  V = { name: 'map', li: 0 }; G = null; render();
+}
+if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => S);
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(startApp);
+else startApp(window.claude && window.claude.hot ? window.claude.hot.data : null);
+</script>
+</body>
+</html>
