@@ -36,7 +36,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div class="wrap">
   <header class="top">
     <div class="brand">Робомастерская<small>ООП на Python · начальный уровень</small></div>
-    <div class="total" id="total" aria-label="Всего звёзд"></div>
+    <div class="hd"><div class="who" id="who"></div><div class="total" id="total" aria-label="Всего звёзд"></div></div>
   </header>
   <main id="app"><p>Загружаю уровни…</p></main>
 </div>
@@ -142,6 +142,29 @@ details.cheat .in{padding:0 16px 14px}
 .result .big b{color:var(--star);font-weight:400}
 .result p{max-width:52ch;margin:0 auto 10px;color:var(--ink2)}
 .result .actions{justify-content:center}
+</style>
+
+<style>
+.hd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.who{font-size:13px;color:var(--ink2);text-align:right}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.form .full{grid-column:1/-1}
+.field label{display:block;font-weight:600;margin-bottom:4px}
+.field input{width:100%;box-sizing:border-box;border:1.5px solid var(--ink);border-radius:6px;padding:10px 12px;background:#fff;color:var(--ink);font:inherit}
+.err{color:var(--bad);font-weight:500;margin:0;min-height:1.4em}
+.who-big{font:600 22px/1.3 var(--body);margin:10px 0}
+details.mine{background:var(--card);border:1.5px solid var(--line);border-radius:6px;margin-top:20px}
+details.mine summary{cursor:pointer;padding:10px 16px;font-weight:600}
+details.mine .in{padding:0 16px 16px}
+.teach{background:var(--card);border:1.5px solid var(--ink);border-radius:6px;margin-top:20px;padding:16px}
+.teach h3{font-size:16px;margin-bottom:10px}
+.tbl{overflow-x:auto;margin-top:12px}
+.tbl table{border-collapse:collapse;font-size:14px;width:100%}
+.tbl th,.tbl td{border-bottom:1px solid var(--line);padding:6px 10px;text-align:left;white-space:nowrap}
+.tbl th{font-weight:600;background:#e3ebf5}
+.ok{color:var(--good);font-weight:600}.warn{color:var(--bad);font-weight:600}
+textarea.res{width:100%;box-sizing:border-box;font:13px/1.5 var(--mono);border:1.5px solid var(--line);border-radius:6px;padding:10px;background:#fff;color:var(--ink);resize:vertical;margin:8px 0}
+@media (max-width:560px){.form{grid-template-columns:1fr}.who{text-align:left}}
 </style>
 
 <script>
@@ -757,7 +780,7 @@ let wipeArmed = false;
 const KEY = 'robomaster.v1';
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.progress) return v; } catch (e) {} return null; }
-const isOpen = i => S.unlockAll || i === 0 || (S.progress[LEVELS[i - 1].id] || 0) >= 1;
+const isOpen = i => (T.isTeacher && S.unlockAll) || i === 0 || (S.progress[LEVELS[i - 1].id] || 0) >= 1;
 const totalStars = () => LEVELS.reduce((s, L) => s + (S.progress[L.id] || 0), 0);
 
 function initTask() {
@@ -783,6 +806,127 @@ function canCheck(task, t) {
   if (task.type === 'choice' || task.type === 'bug') return t.sel !== null;
   if (task.type === 'fill') return t.slots.every(x => x !== null);
   return t.picked.length === task.lines.length;
+}
+</script>
+
+<script>
+/* ===== Студент, результат, преподаватель ===== */
+const T = { isTeacher: false, skip: false };
+let REG = { last: '', first: '', group: '', confirm: false, err: '' };
+let SYNC = { state: 'idle' };
+let R = { rows: null, err: '', loading: false };
+let COPIED = '', MINE_OPEN = false;
+const needReg = () => !S.student && !T.skip;
+const clean = s => String(s || '').trim().replace(/\s+/g, ' ');
+const ea = s => esc(String(s)).replace(/"/g, '&quot;');
+const NAME_RE = /^[\p{L}][\p{L}'’.\- ]{1,39}$/u;
+const GROUP_RE = /^[\p{L}\p{N}][\p{L}\p{N}.\/\- ]{1,19}$/u;
+function validateReg() {
+  if (!NAME_RE.test(clean(REG.last))) return 'Впиши фамилию буквами, от 2 символов.';
+  if (!NAME_RE.test(clean(REG.first))) return 'Впиши имя буквами, от 2 символов.';
+  if (!GROUP_RE.test(clean(REG.group))) return 'Впиши группу, например ИС-21.';
+  return '';
+}
+function resultPayload() {
+  const st = S.student, stars = {}; let total = 0, passed = 0;
+  LEVELS.forEach(L => { const n = S.progress[L.id] || 0; stars[L.id] = n; total += n; if (n >= 1) passed++; });
+  return { last: st.last, first: st.first, group: st.group, stars, total, passed, finished: passed === LEVELS.length, updatedAt: new Date().toISOString() };
+}
+function resultText() {
+  const p = resultPayload(), d = new Date(), pad = n => String(n).padStart(2, '0');
+  const when = pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  return ['Робомастерская (ООП, Python)', 'Студент: ' + p.last + ' ' + p.first + ', группа ' + p.group,
+    'Звёзд: ' + p.total + ' из ' + LEVELS.length * 3 + ', уровней пройдено: ' + p.passed + ' из ' + LEVELS.length,
+    LEVELS.map(L => 'Ур. ' + L.id + ' ' + (p.stars[L.id] ? '★'.repeat(p.stars[L.id]) : '—')).join('  '),
+    'Дата: ' + when].join('\n');
+}
+let sending = false, sendAgain = false;
+async function sendResult() {
+  if (!S.student) return;
+  if (sending) { sendAgain = true; return; }
+  sending = true; SYNC = { state: 'sending' }; render();
+  try {
+    if (!(window.claude && window.claude.use)) throw new Error('no-runtime');
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    const id = user ? await user.id() : null;
+    if (!db || !id) throw new Error('no-access');
+    await Promise.race([db.doc('results/' + id).set(resultPayload()), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))]);
+    SYNC = { state: 'sent' };
+  } catch (e) { SYNC = { state: 'failed' }; }
+  sending = false;
+  if (sendAgain) { sendAgain = false; return sendResult(); }
+  render();
+}
+async function loadResults() {
+  R.loading = true; R.err = ''; render();
+  try {
+    const db = window.claude && window.claude.use ? await window.claude.use('db') : null;
+    if (!db) throw new Error('db');
+    const snap = await Promise.race([db.collection('results').get(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))]);
+    R.rows = snap.docs.map(d => d.data()).filter(Boolean);
+  } catch (e) { R.err = 'Не удалось загрузить результаты. Проверь, что ты вошёл в claude.ai.'; }
+  R.loading = false; render();
+}
+function sortedRows() {
+  const c = (a, b) => String(a || '').localeCompare(String(b || ''), 'ru');
+  return (R.rows || []).slice().sort((a, b) => c(a.group, b.group) || c(a.last, b.last) || c(a.first, b.first));
+}
+function resultsTsv() {
+  const head = ['Группа', 'Фамилия', 'Имя', 'Звёзды', 'Пройдено уровней', 'Завершил'].concat(LEVELS.map(L => 'Ур.' + L.id), ['Обновлено']);
+  const rows = sortedRows().map(r => [r.group, r.last, r.first, r.total, r.passed, r.finished ? 'да' : 'нет'].concat(LEVELS.map(L => (r.stars && r.stars[L.id]) || 0), [r.updatedAt]));
+  return [head].concat(rows).map(r => r.map(x => String(x == null ? '' : x).replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
+}
+function copyText(text, tag) {
+  const done = ok => { COPIED = ok ? tag : 'fail'; render(); setTimeout(() => { COPIED = ''; render(); }, 2500); };
+  try { navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); } catch (e) { done(false); }
+}
+function renderReg() {
+  if (REG.confirm) {
+    return '<section class="brief"><h2>Проверь данные</h2><p class="who-big">' + esc(clean(REG.last) + ' ' + clean(REG.first)) + ', группа ' + esc(clean(REG.group)) + '</p>' +
+      '<p>Изменить их потом самостоятельно нельзя: под этим именем преподаватель увидит твой результат.</p>' +
+      '<div class="actions"><button class="btn" data-act="regok" data-f="q">Всё верно, начать игру</button><button class="btn ghost" data-act="regfix">Исправить</button></div></section>';
+  }
+  return '<section class="brief"><h2>Знакомство</h2><p>Впиши фамилию, имя и группу. Они сохранятся вместе с твоим результатом, который увидит преподаватель.</p>' +
+    '<form id="regform" novalidate><div class="form">' +
+    '<div class="field"><label for="reg-last">Фамилия</label><input id="reg-last" name="last" data-f="q" autocomplete="family-name" maxlength="40" value="' + ea(REG.last) + '"></div>' +
+    '<div class="field"><label for="reg-first">Имя</label><input id="reg-first" name="first" autocomplete="given-name" maxlength="40" value="' + ea(REG.first) + '"></div>' +
+    '<div class="field full"><label for="reg-group">Группа</label><input id="reg-group" name="group" autocomplete="off" maxlength="20" placeholder="например, ИС-21" value="' + ea(REG.group) + '"></div>' +
+    '</div><p class="err" role="alert">' + esc(REG.err) + '</p><div class="actions"><button class="btn" type="submit">Продолжить</button>' +
+    (T.isTeacher ? '<button class="btn ghost" type="button" data-act="skipreg">Я преподаватель: войти без регистрации</button>' : '') + '</div></form></section>';
+}
+function myResultHtml(forceOpen) {
+  if (!S.student) return '';
+  const p = resultPayload(), sy = SYNC.state;
+  const status = sy === 'sent' ? '<span class="ok">Результат отправлен преподавателю.</span>'
+    : sy === 'sending' ? 'Отправляю результат…'
+    : sy === 'failed' ? '<span class="warn">Автоматически отправить не удалось. Скопируй результат и отправь преподавателю.</span>'
+    : (p.passed ? 'Результат отправляется после каждого пройденного уровня.' : 'После первого пройденного уровня результат отправится преподавателю.');
+  const open = forceOpen || MINE_OPEN || sy === 'failed';
+  const copyLabel = COPIED === 'r' ? 'Скопировано' : COPIED === 'fail' ? 'Не вышло, выдели текст вручную' : 'Копировать результат';
+  return '<details class="mine"' + (open ? ' open' : '') + '><summary>Мой результат: ' + p.total + ' из ' + LEVELS.length * 3 + ' звёзд</summary><div class="in"><p>' + status + '</p>' +
+    '<textarea class="res" readonly rows="5" aria-label="Текст результата">' + esc(resultText()) + '</textarea>' +
+    '<div class="actions"><button class="btn ghost" data-act="copy">' + copyLabel + '</button>' +
+    (sy === 'failed' ? '<button class="btn ghost" data-act="resend">Отправить ещё раз</button>' : '') + '</div></div></details>';
+}
+function teacherHtml() {
+  if (!T.isTeacher) return '';
+  let tbl = '';
+  if (R.loading) tbl = '<p>Загружаю результаты…</p>';
+  else if (R.err) tbl = '<p class="warn">' + esc(R.err) + '</p>';
+  else if (R.rows) {
+    const rows = sortedRows();
+    tbl = rows.length ? '<div class="tbl"><table><thead><tr><th>Группа</th><th>Студент</th><th>Звёзды</th><th>Пройдено</th>' + LEVELS.map(L => '<th>' + L.id + '</th>').join('') + '<th>Обновлено</th></tr></thead><tbody>' +
+      rows.map(r => {
+        let when = ''; try { when = new Date(r.updatedAt).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' }); } catch (e) {}
+        return '<tr><td>' + esc(String(r.group || '')) + '</td><td>' + esc(String(r.last || '') + ' ' + String(r.first || '')) + '</td><td>' + esc(String(r.total == null ? 0 : r.total)) + '</td><td>' + esc(String(r.passed == null ? 0 : r.passed)) + ' / ' + LEVELS.length + '</td>' +
+          LEVELS.map(L => '<td>' + esc(String((r.stars && r.stars[L.id]) || '·')) + '</td>').join('') + '<td>' + esc(when) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' : '<p>Пока никто не зарегистрировался.</p>';
+  }
+  return '<section class="teach"><h3>Панель преподавателя</h3><div class="actions" style="margin-top:0">' +
+    '<button class="btn ghost" data-act="refresh">Обновить результаты</button>' +
+    '<button class="btn ghost" data-act="copytable">' + (COPIED === 't' ? 'Скопировано' : 'Копировать таблицу') + '</button>' +
+    '<button class="btn ghost" data-act="unlock">' + (S.unlockAll ? 'Закрыть уровни обратно' : 'Открыть все уровни') + '</button>' +
+    '<button class="btn ghost" data-act="wipe">' + (wipeArmed ? 'Точно сбросить?' : 'Сбросить прогресс и регистрацию на этом компьютере') + '</button></div>' + tbl + '</section>';
 }
 </script>
 
@@ -825,8 +969,7 @@ bip = Robot("Бип", 100)
 print(bip)        # Робот Бип
 print(bip.energy) # 100
 `)) + '</section><ol class="nodes">' + nodes + '</ol>' +
-    '<div class="foot"><button class="btn ghost" data-act="unlock">' + (S.unlockAll ? 'Закрыть уровни обратно' : 'Режим преподавателя: открыть все уровни') + '</button>' +
-    '<button class="btn ghost" data-act="wipe">' + (wipeArmed ? 'Точно сбросить?' : 'Сбросить прогресс') + '</button><span>Прогресс хранится в этом браузере.</span></div>';
+    myResultHtml(false) + teacherHtml();
 }
 
 function briefHtml(L) {
@@ -912,7 +1055,7 @@ function renderWin() {
     (final ? '<p>Ты прошёл все семь уровней начального курса ООП. Всего звёзд: ' + totalStars() + ' из ' + LEVELS.length * 3 + '.</p>' : '') +
     '<div class="actions" style="margin-top:18px">' + nextBtn +
     (st < 3 ? '<button class="btn ghost" data-act="again">Пройти ещё раз</button>' : '') +
-    '<button class="btn ghost" data-act="map">К карте</button></div></section>';
+    '<button class="btn ghost" data-act="map">К карте</button></div></section>' + myResultHtml(true);
 }
 function renderFail() {
   const L = LEVELS[G.li];
@@ -922,8 +1065,10 @@ function renderFail() {
 
 let lastView = '';
 function render() {
+  if (needReg()) V = { name: 'reg', li: 0 };
   document.getElementById('total').innerHTML = '<b>★</b> ' + totalStars() + ' / ' + LEVELS.length * 3;
-  app.innerHTML = V.name === 'map' ? renderMap() : V.name === 'brief' ? renderBrief() : V.name === 'play' ? renderPlay() : V.name === 'win' ? renderWin() : renderFail();
+  document.getElementById('who').textContent = S.student ? S.student.last + ' ' + S.student.first + ' · ' + S.student.group : (T.isTeacher ? 'Преподаватель' : '');
+  app.innerHTML = V.name === 'reg' ? renderReg() : V.name === 'map' ? renderMap() : V.name === 'brief' ? renderBrief() : V.name === 'play' ? renderPlay() : V.name === 'win' ? renderWin() : renderFail();
   const key = V.name + (V.name === 'play' ? G.li + '-' + G.ti : V.li);
   if (key !== lastView) { window.scrollTo(0, 0); lastView = key; }
   if (FOCUS) { const f = app.querySelector('[data-f="' + FOCUS + '"]'); if (f) f.focus({ preventScroll: FOCUS === 'next' ? false : true }); FOCUS = null; }
@@ -943,10 +1088,20 @@ function act(a, d) {
     case 'brief': V = { name: 'brief', li: G.li }; break;
     case 'start': begin(V.li); break;
     case 'again': begin(G.li); break;
-    case 'unlock': S.unlockAll = !S.unlockAll; save(); break;
+    case 'unlock': if (!T.isTeacher) return; S.unlockAll = !S.unlockAll; save(); break;
     case 'wipe':
+      if (!T.isTeacher) return;
       if (!wipeArmed) { wipeArmed = true; break; }
-      S = { progress: {}, unlockAll: false }; wipeArmed = false; save(); break;
+      S = { progress: {}, unlockAll: false }; T.skip = false; REG = { last: '', first: '', group: '', confirm: false, err: '' }; SYNC = { state: 'idle' }; wipeArmed = false; save(); break;
+    case 'regfix': REG.confirm = false; REG.err = ''; FOCUS = 'q'; break;
+    case 'regok':
+      S.student = { last: clean(REG.last), first: clean(REG.first), group: clean(REG.group) }; save();
+      REG.confirm = false; V = { name: 'map', li: 0 }; sendResult(); break;
+    case 'skipreg': if (!T.isTeacher) return; T.skip = true; V = { name: 'map', li: 0 }; break;
+    case 'copy': copyText(resultText(), 'r'); return;
+    case 'copytable': copyText(resultsTsv(), 't'); return;
+    case 'resend': sendResult(); return;
+    case 'refresh': loadResults(); return;
     case 'opt': case 'line': t.sel = i; break;
     case 'chip': { const k = t.slots.indexOf(null); if (k >= 0) t.slots[k] = i; break; }
     case 'slot': t.slots[i] = null; break;
@@ -962,7 +1117,7 @@ function act(a, d) {
       if (G.ti === LEVELS[G.li].tasks.length - 1) {
         const id = LEVELS[G.li].id, st = Math.max(1, 3 - G.mistakes);
         S.progress[id] = Math.max(S.progress[id] || 0, st); save();
-        V = { name: 'win', li: G.li };
+        V = { name: 'win', li: G.li }; sendResult();
       } else { G.ti++; initTask(); }
       break;
   }
@@ -974,12 +1129,28 @@ app.addEventListener('click', e => {
   if (!b || b.disabled) return;
   act(b.dataset.act, b.dataset);
 });
+app.addEventListener('submit', e => {
+  if (e.target.id !== 'regform') return;
+  e.preventDefault();
+  const el = e.target.elements;
+  REG.last = el.last.value; REG.first = el.first.value; REG.group = el.group.value;
+  REG.err = validateReg(); REG.confirm = !REG.err; FOCUS = REG.err ? 'q' : 'q';
+  render();
+});
+app.addEventListener('input', e => { if (e.target.form && e.target.form.id === 'regform') REG[e.target.name] = e.target.value; });
+app.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('details.mine')) MINE_OPEN = e.target.open; }, true);
 app.addEventListener('toggle', e => { if (G && e.target.matches && e.target.matches('details.cheat')) G.showCheat = e.target.open; }, true);
 
 function startApp(data) {
   S = (data && data.progress) ? data : (load() || { progress: {}, unlockAll: false });
   V = { name: 'map', li: 0 }; G = null; render();
 }
+(async () => {
+  try {
+    const u = window.claude && window.claude.use ? await window.claude.use('user') : null;
+    if (u && ((await u.isOwner()) || (await u.canEdit()))) { T.isTeacher = true; render(); loadResults(); }
+  } catch (e) {}
+})();
 if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => S);
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(startApp);
 else startApp(window.claude && window.claude.hot ? window.claude.hot.data : null);
